@@ -21,6 +21,7 @@ import cloud.grabsky.claims.claims.Claim;
 import cloud.grabsky.claims.configuration.PluginConfig;
 import cloud.grabsky.claims.configuration.PluginItems;
 import cloud.grabsky.claims.configuration.PluginLocale;
+import cloud.grabsky.claims.event.RandomTeleportEvent;
 import cloud.grabsky.claims.panel.ClaimPanel;
 import cloud.grabsky.claims.session.RenameSession;
 import cloud.grabsky.claims.util.Extensions;
@@ -163,6 +164,8 @@ public final class BrowseOwnedClaims implements Consumer<ClaimPanel> {
                 Utilities.getSafeLocation(PluginConfig.RANDOM_TELEPORT_MIN_DISTANCE, PluginConfig.RANDOM_TELEPORT_MAX_DISTANCE).thenAccept(location -> {
                     // In case location was found, teleporting player to it.
                     if (location != null) Utilities.teleport(viewer, location, PluginConfig.TELEPORTATION_DELAY, null, (isSuccess, old, current) -> {
+                        // Calling the RandomTeleportEvent event...
+                        new RandomTeleportEvent(viewer, old, current).callEvent();
                         if (AzureProvider.getAPI().getUserCache().getUser(viewer).isVanished() == false) {
                             // Displaying particles. NOTE: This can expose vanished players.
                             if (PluginConfig.TELEPORTATION_PARTICLES != null) {
