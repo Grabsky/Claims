@@ -51,8 +51,8 @@ dependencies {
     }
     paperLibrary("com.squareup.moshi:moshi:1.15.2")
     // https://github.com/Xiao-MoMi/craft-engine
-    compileOnly("net.momirealms:craft-engine-core:26.9")
-    compileOnly("net.momirealms:craft-engine-bukkit:26.9")
+    compileOnly("net.momirealms:craft-engine-core:26.12.2")
+    compileOnly("net.momirealms:craft-engine-bukkit:26.12.2")
     // https://github.com/EngineHub/WorldGuard
     compileOnly("com.sk89q.worldguard:worldguard-bukkit:7.0.17") {
         exclude group: "com.google.code.gson"
