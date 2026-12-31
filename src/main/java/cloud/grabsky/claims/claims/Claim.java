@@ -18,6 +18,7 @@ import cloud.grabsky.claims.Claims.CustomFlag;
 import cloud.grabsky.claims.configuration.PluginConfig;
 import cloud.grabsky.claims.configuration.PluginLocale;
 import cloud.grabsky.claims.exception.ClaimProcessException;
+import cloud.grabsky.claims.integrations.CraftEngineIntegration;
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldguard.protection.flags.Flag;
 import com.sk89q.worldguard.protection.flags.Flags;
@@ -26,6 +27,8 @@ import io.papermc.paper.math.Position;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
@@ -216,10 +219,21 @@ public final class Claim {
         private final int radius;
 
         @Getter(AccessLevel.PUBLIC)
-        private final @NotNull ItemStack block;
+        private final @NotNull ItemStack blockItem;
 
-        public ItemStack getPlainBlock() {
-            final var item = block.clone();
+        @Getter(AccessLevel.PUBLIC)
+        private final @NotNull BlockType blockType;
+
+        public boolean matchesPlacedBlock(final @NotNull Block placed) {
+            return blockType.matches(placed);
+        }
+
+        public boolean placeBlock(final @NotNull Location location) {
+            return blockType.place(location);
+        }
+
+        public ItemStack getPlainBlockItem() {
+            final var item = blockItem.clone();
             item.editMeta(it -> {
                 final var lore = it.lore();
                 final var newLore = new ArrayList<Component>();
@@ -248,6 +262,42 @@ public final class Claim {
             return nextType != null;
         }
 
+    }
+
+    public sealed interface BlockType {
+
+        boolean matches(@NotNull Block block);
+
+        boolean place(@NotNull Location location);
+
+        record Vanilla(@NotNull Material material) implements BlockType {
+
+            @Override
+            public boolean matches(final @NotNull Block block) {
+                return block.getType() == material && CraftEngineIntegration.isCustomBlock(block) == false;
+            }
+
+            @Override
+            public boolean place(final @NotNull Location location) {
+                final Block block = location.getBlock();
+                CraftEngineIntegration.removeCustomBlock(block);
+                block.setType(material);
+                return true;
+            }
+        }
+
+        record CraftEngine(@NotNull String id) implements BlockType {
+
+            @Override
+            public boolean matches(final @NotNull Block block) {
+                return CraftEngineIntegration.matchesBlock(block, id);
+            }
+
+            @Override
+            public boolean place(final @NotNull Location location) {
+                return CraftEngineIntegration.placeBlock(location, id);
+            }
+        }
     }
 
 }

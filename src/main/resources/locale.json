@@ -68,6 +68,7 @@
         "claims_list_entry": "<dark_gray>›    <click:suggest_command:'/claims teleport <claim>'><hover:show_text:'<gray>Nazwa: <gold><claim_displayname><newline><gray>Właściciel: <gold><claim_owner><newline><gray>Pozycja: <gold><claim_location><newline><newline><gray>Kliknij, aby się teleportować.'><gray><lang:ui.icons.question_mark> <gold><claim_displayname> <#848484>(<claim>)</hover></click>",
         // Claims > Restore
         "claims_restore_success": "<dark_gray>› <gray>Przywrócono blok terenu na swoje miejsce.",
+        "claims_restore_failure": "<dark_gray>› <red>Nie udało się przywrócić bloku terenu. Skontaktuj się z administracją.",
         // Waypoints
         "waypoints_usage": [
             "",
@@ -103,6 +104,7 @@
         "upgrade_success": "<dark_gray>› <gray>Rozmiar terenu został zwiększony do <gold><size>x<size><gray>.",
         "upgrade_failure_not_upgradeable": "<dark_gray>› <red>Ten teren został już ulepszony do maksymalnego poziomu.",
         "upgrade_failure_missing_items": "<dark_gray>› <red>Nie posiadasz przedmiotów wymaganych do ulepszenia.",
+        "upgrade_failure_unavailable_block": "<dark_gray>› <red>Nie udało się ulepszyć terenu. Skontaktuj się z administracją.",
         "upgrade_icon_upgrade_ready": "<gray>Kliknij, aby ulepszyć.",
         "upgrade_icon_upgrade_not_upgradeable": "<red>Osiągnąłeś maksymalny poziom terenu.",
         "upgrade_icon_upgrade_missing_items": "<red>Nie posiadasz wymaganych przedmiotów.",
@@ -141,6 +143,7 @@
         "place_failure_too_close_to_spawn": "<dark_gray>› <red>Minimalna odległość od spawnu to <distance> bloków.",
         "place_failure_reached_claims_limit": "<dark_gray>› <red>Osiągnąłeś maksymalną liczbę aktywnych terenów.",
         "place_failure_invalid_claim_type": "<dark_gray>› <red>Teren, który próbujesz postawić jest nieprawidłowy. Skontaktuj się z administracją.",
+        "place_failure_reverted": "<dark_gray>› <red>Nie udało się stworzyć terenu. Skontaktuj się z administracją.",
         "place_failure_other_claims_must_be_upgraded": "<dark_gray>› <red>Poprzednie tereny muszą być ulepszone od maksymalnego poziomu.",
         "destroy_success": "<dark_gray>› <gray>Chroniony teren został usunięty.",
         "destroy_failure_not_sneaking": "<dark_gray>› <red>Aby usunąć teren, zniszcz jego blok kucając."

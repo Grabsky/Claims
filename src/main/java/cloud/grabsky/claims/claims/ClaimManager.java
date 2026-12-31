@@ -44,7 +44,6 @@ import com.squareup.moshi.Moshi;
 import net.kyori.adventure.text.Component;
 import okio.BufferedSource;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemFlag;
@@ -162,13 +161,16 @@ public final class ClaimManager {
                 previous.set(type);
                 // Incrementing number of files that were successfully loaded.
                 loadedClaimTypes.incrementAndGet();
-            } catch (final IOException e) {
+            } catch (final IOException | RuntimeException e) {
                 plugin.getLogger().severe("Could not load claim type defined inside \"" + file + "\" file.");
-                plugin.getLogger().severe("  " + e.getMessage());
+                plugin.getLogger().severe("  " + e);
             }
         });
         // Printing numbers to the console.
         plugin.getLogger().info("Successfully loaded " + loadedClaimTypes + " out of " + totalClaimTypes + " claim types total.");
+        // Skipping a claim type would link upgrades to the wrong tier and shrink the maximum radius used in collision checks.
+        if (loadedClaimTypes.get() != totalClaimTypes.get())
+            throw new IllegalStateException("Some claim types could not be loaded. See errors above for more details.");
     }
 
     /**
@@ -331,6 +333,9 @@ public final class ClaimManager {
         final BlockVector3 max = BlockVector3.at(center.getBlockX() + radius, center.getWorld().getMaxHeight(), center.getBlockZ() + radius);
         // Creating cuboid at new points
         final ProtectedRegion newRegion = new ProtectedCuboidRegion(claim.getId(), min, max);
+        // Updating the claim block before changing the region and claim type.
+        if (newType.placeBlock(center) == false)
+            return false;
         // Updating region flag
         region.setFlag(CustomFlag.CLAIM_TYPE, newType.getId());
         // Redefining region
@@ -339,9 +344,6 @@ public final class ClaimManager {
         // Updating Claim with new WorldGuard region
         claim.setRegion(newRegion);
         claim.setType(newType);
-        // Updating block type '& 0xF' thingy is doing some magic to get block's position in chunk)
-        final Material type = newType.getBlock().getType();
-        center.getWorld().getChunkAtAsync(center).thenAccept(chunk -> chunk.getBlock((center.getBlockX() & 0xF), center.getBlockY(), (center.getBlockZ() & 0xF)).setType(type));
         return true;
     }
 

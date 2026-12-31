@@ -28,15 +28,14 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import static cloud.grabsky.bedrock.helpers.Conditions.requirePresent;
-import static cloud.grabsky.bedrock.helpers.Inventories.hasSimilarItems;
-import static cloud.grabsky.bedrock.helpers.Inventories.removeSimilarItems;
 import static net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText;
 
 public enum BrowseCategories implements Consumer<ClaimPanel> {
@@ -76,10 +75,12 @@ public enum BrowseCategories implements Consumer<ClaimPanel> {
         });
         // Button: UPGRADE
         final Claim.Type type = claim.getType();
-        // Getting claim upgrade button.
+        // Getting the upgrade button and cost before rendering the slot.
         final ItemStack upgradeButton = type.getUpgradeButton().clone();
-        // Edu
-        setUpgradeStatus(upgradeButton, viewer, type);
+        final @Nullable ItemStack[] upgradeCost =
+                (type.isUpgradeable() == true && viewer.hasPermission(PERMISSION_BYPASS_UPGRADE_COST) == false)
+                        ? type.getUpgradeCost() : null;
+        setUpgradeStatus(upgradeButton, viewer, type, upgradeCost);
         // ...
         cPanel.setItem(32, upgradeButton, (event) -> {
             // Returning if claim is already on the max level.
@@ -90,12 +91,12 @@ public enum BrowseCategories implements Consumer<ClaimPanel> {
                 Message.of(PluginLocale.UI_UPGRADE_FAILURE_NOT_UPGRADEABLE).send(viewer);
             }
             // Otherwise, checking if player has items required to upgrade the claim.
-            else if (viewer.hasPermission(PERMISSION_BYPASS_UPGRADE_COST) == true || hasUpgradeCost(viewer, type) == true) {
-                // Removing upgrade cost from Player unless it has bypass permission
-                if (viewer.hasPermission(PERMISSION_BYPASS_UPGRADE_COST) == false)
-                    removeSimilarItems(viewer, type.getUpgradeCost());
-                // Trying to upgrade the claim...
+            else if (viewer.hasPermission(PERMISSION_BYPASS_UPGRADE_COST) == true || hasUpgradeCost(viewer, upgradeCost) == true) {
+                // Trying to upgrade the claim.
                 if (cPanel.getManager().upgradeClaim(claim) == true) {
+                    // Removing the upgrade cost after a successful upgrade unless the player has bypass permission.
+                    if (viewer.hasPermission(PERMISSION_BYPASS_UPGRADE_COST) == false && upgradeCost != null)
+                        viewer.getInventory().removeItem(Arrays.stream(upgradeCost).map(ItemStack::clone).toArray(ItemStack[]::new));
                     // Playing the upgrade sound if configured.
                     if (PluginConfig.CLAIMS_SETTINGS_UI_UPGRADE_SOUND != null)
                         viewer.playSound(PluginConfig.CLAIMS_SETTINGS_UI_UPGRADE_SOUND);
@@ -109,7 +110,7 @@ public enum BrowseCategories implements Consumer<ClaimPanel> {
                     // Closing the inventory.
                     cPanel.close();
                     // Sending error message to the viewer.
-                    Message.of(PluginLocale.UI_UPGRADE_FAILURE_MISSING_ITEMS).send(viewer);
+                    Message.of(PluginLocale.UI_UPGRADE_FAILURE_UNAVAILABLE_BLOCK).send(viewer);
                 }
             }
         });
@@ -118,9 +119,9 @@ public enum BrowseCategories implements Consumer<ClaimPanel> {
         cPanel.setItem(49, PluginItems.INTERFACE_NAVIGATION_RETURN, (event) -> viewer.closeInventory());
     }
 
-    private static void setUpgradeStatus(final @NotNull ItemStack item, final @NotNull Player player, final @NotNull Claim.Type type) {
+    private static void setUpgradeStatus(final @NotNull ItemStack item, final @NotNull Player player, final @NotNull Claim.Type type, final @Nullable ItemStack[] upgradeCost) {
         final Component statusComponent = (type.isUpgradeable() == true)
-                ? (player.hasPermission(PERMISSION_BYPASS_UPGRADE_COST) == true || hasUpgradeCost(player, type) == true)
+                ? (player.hasPermission(PERMISSION_BYPASS_UPGRADE_COST) == true || hasUpgradeCost(player, upgradeCost) == true)
                         ? PluginLocale.UPGRADE_ICON_UPGRADE_READY
                         : PluginLocale.UPGRADE_ICON_UPGRADE_MISSING_ITEMS
                 : PluginLocale.UPGRADE_ICON_UPGRADE_NOT_UPGRADEABLE;
@@ -137,15 +138,30 @@ public enum BrowseCategories implements Consumer<ClaimPanel> {
         });
     }
 
-    @SuppressWarnings("UnstableApiUsage") @ApiStatus.Experimental
-    // Inheriting @Experimental status from Inventories#hasSimilarItems
-    private static boolean hasUpgradeCost(final @NotNull Player player, final @NotNull Claim.Type type) {
-        final ItemStack[] upgradeCost = type.getUpgradeCost();
-        // Returning 'false' if upgrade cost is empty or not set.
+    private static boolean hasUpgradeCost(final @NotNull Player player, final @Nullable ItemStack[] upgradeCost) {
+        // Returning false if the upgrade cost is empty or not set.
         if (upgradeCost == null || upgradeCost.length == 0)
             return false;
-        // ...
-        return hasSimilarItems(player, upgradeCost);
+        final ItemStack[] contents = player.getInventory().getStorageContents();
+        final int[] available = new int[contents.length];
+        for (int slot = 0; slot < contents.length; slot++) {
+            if (contents[slot] != null)
+                available[slot] = contents[slot].getAmount();
+        }
+        // Counting each stack only once across all matching cost entries.
+        for (final ItemStack cost : upgradeCost) {
+            int remaining = cost.getAmount();
+            for (int slot = 0; slot < contents.length && remaining > 0; slot++) {
+                if (available[slot] > 0 && contents[slot].isSimilar(cost) == true) {
+                    final int used = Math.min(available[slot], remaining);
+                    available[slot] -= used;
+                    remaining -= used;
+                }
+            }
+            if (remaining > 0)
+                return false;
+        }
+        return true;
     }
 
 }

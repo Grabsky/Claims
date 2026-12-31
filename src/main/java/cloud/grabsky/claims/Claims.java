@@ -34,6 +34,7 @@ import cloud.grabsky.claims.flags.LeaveActionBarFlag;
 import cloud.grabsky.claims.flags.object.FixedTime;
 import cloud.grabsky.claims.flags.object.FixedWeather;
 import cloud.grabsky.claims.integrations.BlueMapIntegration;
+import cloud.grabsky.claims.integrations.CraftEngineIntegration;
 import cloud.grabsky.claims.listeners.PlayerListener;
 import cloud.grabsky.claims.listeners.RegionListener;
 import cloud.grabsky.claims.listeners.WaypointListener;
@@ -76,6 +77,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
+import java.util.logging.Level;
 import java.util.stream.Stream;
 
 import org.jetbrains.annotations.NotNull;
@@ -109,14 +111,38 @@ public final class Claims extends BedrockPlugin {
         instance = this;
         // Setting the main-thread executor.
         MAIN_THREAD_EXECUTOR = this.getServer().getScheduler().getMainThreadExecutor(this);
+        // Initializing CraftEngine integration...
+        if (getServer().getPluginManager().isPluginEnabled("CraftEngine")) {
+            CraftEngineIntegration.whenReady(this, this::initializeOrShutdown, () -> {
+                this.getLogger().severe("CraftEngine did not finish loading. Shutting down...");
+                this.getServer().shutdown();
+            });
+        } else {
+            initializeOrShutdown();
+        }
+    }
+
+    // Initialization may run from a scheduled task, where exceptions are only logged and would leave the plugin enabled but not functional.
+    private void initializeOrShutdown() {
+        try {
+            this.initialize();
+        } catch (final Exception | LinkageError e) {
+            this.getLogger().log(Level.SEVERE, "Plugin could not be initialized. Shutting down...", e);
+            this.getServer().shutdown();
+        }
+    }
+
+    private void initialize() {
         // Creating ConfigurationMapper instance.
         this.mapper = PaperConfigurationMapper.create(moshi -> {
             moshi.add(NamedTextColor.class, NamedTextColorAdapter.INSTANCE);
             moshi.add(ClaimFlagAdapterFactory.INSTANCE);
         });
         // Reloading configuration and shutting the server down in case it fails.
-        if (this.onReload() == false)
+        if (this.onReload() == false) {
             this.getServer().shutdown();
+            return;
+        }
         // Registering additional WorldGuard flags' handlers.
         Claims.CustomFlag.registerHandlers();
         // Initializing ClaimManager

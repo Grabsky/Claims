@@ -47,8 +47,6 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSp
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import io.github.retrooper.packetevents.util.SpigotReflectionUtil;
 import io.papermc.paper.datacomponent.DataComponentTypes;
-import io.papermc.paper.math.BlockPosition;
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -68,7 +66,6 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 
 import static cloud.grabsky.claims.panel.ClaimPanel.isClaimPanelOpen;
-import static cloud.grabsky.claims.util.Utilities.toChunkPosition;
 import static java.util.Comparator.comparingInt;
 
 @SuppressWarnings("UnstableApiUsage")
@@ -386,15 +383,18 @@ public class ClaimsCommand extends RootCommand {
         // ...
         if (sender.hasPermission(this.getPermission() + ".get") == true) {
             if (claimManager.getClaimTypes().isEmpty() == false) {
-                // Iterating over list of claims.
-                claimManager.getClaimTypes().values().stream().sorted(comparingInt(Claim.Type::getRadius)).forEach(type -> {
-                    // Getting identifier of this claim type.
-                    final String id = type.getId();
-                    // Getting block item of this claim type.
-                    final ItemStack blockItem = type.getPlainBlock();
-                    // Adding the block item to sender's inventory.
-                    sender.getInventory().addItem(new ItemBuilder(blockItem).setPersistentData(Claims.Key.CLAIM_TYPE, PersistentDataType.STRING, id).build());
-                });
+                // Preparing all claim block items before adding them to the inventory.
+                final ItemStack[] items = claimManager.getClaimTypes().values().stream().sorted(comparingInt(Claim.Type::getRadius))
+                        .map(type -> {
+                            // Getting the claim type identifier and its block item.
+                            final String id = type.getId();
+                            final ItemStack blockItem = type.getPlainBlockItem();
+                            // Storing the claim type on the item.
+                            return new ItemBuilder(blockItem).setPersistentData(Claims.Key.CLAIM_TYPE, PersistentDataType.STRING, id).build();
+                        })
+                        .toArray(ItemStack[]::new);
+                // Adding claim block items to the sender's inventory.
+                sender.getInventory().addItem(items);
                 // Sending success message to the sender.
                 Message.of(PluginLocale.COMMAND_CLAIMS_GET_SUCCESS).send(sender);
                 return;
@@ -448,16 +448,15 @@ public class ClaimsCommand extends RootCommand {
             try {
                 // Getting center location of the claim.
                 final Location center = claim.getCenter();
-                // Getting type of claim block of the claim.
-                final Material type = claim.getType().getBlock().getType();
-                // Getting chunk at claim center asynchronously...
+                // Getting chunk at claim center asynchronously.
                 center.getWorld().getChunkAtAsync(center).thenAccept(chunk -> {
-                    // Getting claim center position in chunk.
-                    final BlockPosition position = toChunkPosition(center);
-                    // Restoring claim block at center position of this claim.
-                    chunk.getBlock(position.blockX(), position.blockY(), position.blockZ()).setType(type);
-                    // Sending success message to the sender.
-                    Message.of(PluginLocale.COMMAND_CLAIMS_RESTORE_SUCCESS).send(sender);
+                    // Skipping if the claim was removed or replaced while the chunk was loading.
+                    if (claimManager.getClaim(claim.getId()) != claim)
+                        return;
+                    // Restoring the claim block at its center and reporting the result.
+                    Message.of(claim.getType().placeBlock(center)
+                            ? PluginLocale.COMMAND_CLAIMS_RESTORE_SUCCESS
+                            : PluginLocale.COMMAND_CLAIMS_RESTORE_FAILURE).send(sender);
                 });
             } catch (final ClaimProcessException e) {
                 // Sending error message to the sender.

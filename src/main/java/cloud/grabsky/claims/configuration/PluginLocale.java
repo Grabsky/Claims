@@ -145,6 +145,9 @@ public final class PluginLocale implements JsonConfiguration {
     @JsonPath("commands.claims_restore_success")
     public static Component COMMAND_CLAIMS_RESTORE_SUCCESS;
 
+    @JsonPath("commands.claims_restore_failure")
+    public static Component COMMAND_CLAIMS_RESTORE_FAILURE;
+
     // Commands > Waypoints
 
     @JsonPath("commands.waypoints_usage")
@@ -207,6 +210,9 @@ public final class PluginLocale implements JsonConfiguration {
 
     @JsonPath("interface.upgrade_failure_missing_items")
     public static Component UI_UPGRADE_FAILURE_MISSING_ITEMS;
+
+    @JsonPath("interface.upgrade_failure_unavailable_block")
+    public static Component UI_UPGRADE_FAILURE_UNAVAILABLE_BLOCK;
 
     @JsonPath("interface.upgrade_icon_upgrade_ready")
     public static Component UPGRADE_ICON_UPGRADE_READY;
@@ -311,6 +317,9 @@ public final class PluginLocale implements JsonConfiguration {
 
     @JsonPath("claim_placement.place_failure_invalid_claim_type")
     public static Component PLACEMENT_PLACE_FAILURE_INVALID_CLAIM_TYPE;
+
+    @JsonPath("claim_placement.place_failure_reverted")
+    public static Component PLACEMENT_PLACE_FAILURE_REVERTED;
 
     @JsonPath("claim_placement.place_failure_other_claims_must_be_upgraded")
     public static Component PLACEMENT_PLACE_FAILURE_OTHER_CLAIMS_MUST_BE_UPGRADED;

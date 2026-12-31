@@ -129,8 +129,8 @@ public final class RegionListener implements Listener {
             // Making sure that the placed region is far enough from spawn
             if (ClaimManager.isWithinSquare(location, PluginConfig.CLAIMS_WORLD.getCenteredSpawnLocation(), PluginConfig.CLAIMS_SETTINGS_MINIMUM_DISTANCE_FROM_SPAWN) == false) {
                 final @Nullable Claim.Type type = claimManager.getClaimTypes().get(data.get(Claims.Key.CLAIM_TYPE, STRING));
-                // Exiting in case placed claim type was not found.
-                if (type == null) {
+                // Exiting if the claim type was not found or the placed block does not match.
+                if (type == null || type.matchesPlacedBlock(event.getBlockPlaced()) == false) {
                     Message.of(PluginLocale.PLACEMENT_PLACE_FAILURE_INVALID_CLAIM_TYPE).send(player);
                     return;
                 }
@@ -163,8 +163,23 @@ public final class RegionListener implements Listener {
                             claim.addMember(member);
                         }
                     }
-                    // Sending success message.
-                    Message.of(PluginLocale.PLACEMENT_PLACE_SUCCESS).send(player);
+                    // Sending success immediately for vanilla blocks.
+                    if ((type.getBlockType() instanceof Claim.BlockType.CraftEngine) == false) {
+                        Message.of(PluginLocale.PLACEMENT_PLACE_SUCCESS).send(player);
+                    } else {
+                        // Checking the block on the next tick in case CraftEngine rolls back placement.
+                        Bukkit.getScheduler().runTask(claims, () -> {
+                            if (claimManager.getClaim(claim.getId()) != claim)
+                                return;
+                            // Removing the newly created claim if placement was rolled back.
+                            if (claim.getType().matchesPlacedBlock(location.getBlock()) == false) {
+                                claimManager.deleteClaim(claim);
+                                Message.of(PluginLocale.PLACEMENT_PLACE_FAILURE_REVERTED).send(player);
+                                return;
+                            }
+                            Message.of(PluginLocale.PLACEMENT_PLACE_SUCCESS).send(player);
+                        });
+                    }
                     return;
                 }
                 Message.of(PluginLocale.PLACEMENT_PLACE_FAILURE_OVERLAPS).send(player);
@@ -194,6 +209,10 @@ public final class RegionListener implements Listener {
                 if (player.hasPermission("claims.plugin.can_modify_unowned_claim") == true || claimPlayer.isOwnerOf(claim) == true) {
                     // Checking if player is sneaking.
                     if (event.getPlayer().isSneaking() == true) {
+                        // Getting the item to drop before deleting the claim.
+                        final @Nullable ItemStack blockItem =
+                                (player.getGameMode() == GameMode.SURVIVAL || player.getGameMode() == GameMode.ADVENTURE)
+                                        ? claim.getType().getBlockItem() : null;
                         // Removing drops. Item is dropped independently.
                         event.setExpToDrop(0);
                         event.setDropItems(false);
@@ -213,12 +232,10 @@ public final class RegionListener implements Listener {
                         final List<UUID> members = claim.getMembers().stream().map(ClaimPlayer::getUniqueId).toList();
                         // Deleting the claim and associated region.
                         claimManager.deleteClaim(claim);
-                        // Dropping claim block item if player is not in creative mode.
-                        if (player.getGameMode() == GameMode.SURVIVAL || player.getGameMode() == GameMode.ADVENTURE) {
+                        // Dropping the claim block item in survival or adventure mode.
+                        if (blockItem != null) {
                             // Getting identifier of this claim type.
                             final var typeId = claim.getType().getId();
-                            // Getting block item of this claim type.
-                            final var blockItem = claim.getType().getBlock();
                             // Getting the lore of the item.
                             final var lore = blockItem.lore();
                             // Preparing the builder and clearing the lore.
@@ -278,9 +295,17 @@ public final class RegionListener implements Listener {
         final var storedOwner = event.getNewItemStack().getPersistentDataContainer().get(Claims.Key.CLAIM_OWNER, PersistentDataType.STRING);
         if (storedOwner != null && storedOwner.equals(event.getPlayer().getUniqueId().toString()) == false) {
             final var type = event.getNewItemStack().getPersistentDataContainer().get(Claims.Key.CLAIM_TYPE, PersistentDataType.STRING);
-            final var blockItem = claimManager.getClaimTypes().get(type).getPlainBlock();
-            // Replacing slot with a brand-new claim block.
-            event.getPlayer().getInventory().setItem(event.getSlot(), new ItemBuilder(blockItem).setPersistentData(Claims.Key.CLAIM_TYPE, PersistentDataType.STRING, type).build());
+            final Claim.Type claimType = claimManager.getClaimTypes().get(type);
+            if (claimType == null)
+                return;
+            try {
+                final var blockItem = claimType.getPlainBlockItem();
+                // Replacing slot with a brand-new claim block.
+                event.getPlayer().getInventory().setItem(event.getSlot(), new ItemBuilder(blockItem).setPersistentData(Claims.Key.CLAIM_TYPE, PersistentDataType.STRING, type).build());
+            } catch (final IllegalStateException e) {
+                claims.getLogger().warning("An error occurred while replacing a claim block item of type " + type + ":");
+                claims.getLogger().warning("   " + e.getMessage());
+            }
         }
     }
 
